@@ -51,6 +51,10 @@ apt update
 apt upgrade -y
 apt install -y postfix postfix-mysql dovecot-core dovecot-imapd dovecot-mysql opendkim opendkim-tools spamassassin spamc clamav clamav-daemon clamav-milter certbot ufw nginx php php-fpm php-mysql mariadb-server roundcube roundcube-mysql roundcube-plugins unzip arj bzip2 cabextract cpio file gzip lha lzop nomarch p7zip pax rar rpm unrar unzip zip zoo
 
+# Create virtual mail user and group before any chown calls that reference them
+groupadd -g $VMAIL_UID $VMAIL_GROUP || echo "Group $VMAIL_GROUP already exists."
+useradd -m -d /var/mail/vmail -s /usr/sbin/nologin -u $VMAIL_UID -g $VMAIL_GROUP $VMAIL_USER || echo "User $VMAIL_USER already exists."
+
 # Ensure necessary directories exist
 mkdir -p /etc/postfix
 mkdir -p /etc/dovecot
@@ -67,10 +71,6 @@ chown -R www-data:www-data /var/www/roundcube
 chown -R opendkim:opendkim /etc/opendkim
 chown -R clamav:clamav /var/spool/postfix/spamassassin
 chown -R spamd:spamd /var/spool/postfix/spamassassin
-
-# Create virtual mail user and directories
-groupadd -g $VMAIL_UID $VMAIL_GROUP || echo "Group $VMAIL_GROUP already exists."
-useradd -m -d /var/mail/vmail -s /usr/sbin/nologin -u $VMAIL_UID -g $VMAIL_GROUP $VMAIL_USER || echo "User $VMAIL_USER already exists."
 
 # Set up Let's Encrypt SSL Certificates
 certbot certonly --standalone -d mail.$DOMAIN --non-interactive --agree-tos --email $EMAIL
@@ -272,17 +272,11 @@ rm /etc/nginx/sites-enabled/default
 
 # Basic Sieve Filter Example
 cat <<EOF > /var/mail/vmail/sieve/global/default.sieve
-require ["fileinto", "imap4flags"];
+require ["fileinto"];
 
 # Move spam to spam folder
 if header :contains "X-Spam-Flag" "YES" {
     fileinto "Spam";
-    stop;
-}
-
-# Move read mails to another folder
-if allof (not flagged "\\Seen") {
-    fileinto "Read";
     stop;
 }
 EOF
@@ -304,7 +298,6 @@ configure-roundcube
 # Set up UFW
 ufw allow 22
 ufw allow 25
-ufw allow 143
 ufw allow 587
 ufw allow 993
 ufw allow 'Nginx Full'
