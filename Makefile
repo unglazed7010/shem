@@ -18,7 +18,8 @@ update:
 
 create_user:
 	@echo "Creating new virtual email user $(USER)@$(DOMAIN)"
-	sudo mysql -u postfix -p"$$MYSQL_POSTFIX_PASSWORD" -e "INSERT INTO postfix.virtual_users (email, password) VALUES ('$(USER)@$(DOMAIN)', ENCRYPT('$(PASSWORD)'));"
+	@HASHED_PW=$$(doveadm pw -s SHA512-CRYPT -p '$(PASSWORD)' | sed 's/{SHA512-CRYPT}//'); \
+	sudo mysql -u postfix -p"$$MYSQL_POSTFIX_PASSWORD" -e "INSERT INTO postfix.virtual_users (email, password) VALUES ('$(USER)@$(DOMAIN)', '$$HASHED_PW');"
 
 alias:
 	@echo "Creating alias $(ALIAS) for $(REAL_EMAIL)"
@@ -28,7 +29,8 @@ alias:
 
 reset_password:
 	@echo "Resetting password for user $(USER)@$(DOMAIN)"
-	sudo mysql -u postfix -p"$$MYSQL_POSTFIX_PASSWORD" -e "UPDATE postfix.virtual_users SET password=ENCRYPT('$(PASSWORD)') WHERE email='$(USER)@$(DOMAIN)';"
+	@HASHED_PW=$$(doveadm pw -s SHA512-CRYPT -p '$(PASSWORD)' | sed 's/{SHA512-CRYPT}//'); \
+	sudo mysql -u postfix -p"$$MYSQL_POSTFIX_PASSWORD" -e "UPDATE postfix.virtual_users SET password='$$HASHED_PW' WHERE email='$(USER)@$(DOMAIN)';"
 
 make_script_executable:
 	@echo "Making the setup script executable"
